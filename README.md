@@ -1,14 +1,25 @@
+# Free footprint chart
+Open a live BTC footprint chart free at [sidechair.trading/footprint](https://sidechair.trading/footprint?ref=gh-footprint-from-trades): sold and bought volume at every price, no account, nothing to install. Want it in code? This repo builds the same footprint from raw public trades in Python, with no API key.
+
 ![BTC-USD footprint chart, phone layout: three 5-minute bars, sold and bought volume per price level, delta under each bar](docs/footprint-mobile.png)
 
-# footprint-from-trades
+Checked 2026-12-29: the sample command below and the live Coinbase command both ran on Python 3.12 and wrote a chart. The sample is 1,701 BTC-USD trades from 11:05 to 11:07 UTC on 2026-12-29.
 
-Build a footprint chart from raw trades in Python. It pulls public BTC-USD trades from Coinbase Exchange, no API key or account, and draws sold x bought volume at every price, delta, point of control and stacked imbalances.
+## Quick start
 
-## Quickstart
+Run it offline on the sample trades in [`sample/btc-usd-trades.csv`](sample/btc-usd-trades.csv):
 
 ```
 git clone https://github.com/sidechairhq/footprint-from-trades && cd footprint-from-trades
 pip install -r requirements.txt
+python footprint.py --csv sample/btc-usd-trades.csv --minutes 1 --bars 2 --tick 10 --out sample.png
+```
+
+That draws two 1-minute bars: sold x bought volume at every price, delta, point of control and stacked imbalances.
+
+Or pull live BTC-USD trades from Coinbase Exchange, no key or account:
+
+```
 python footprint.py --product BTC-USD --minutes 5 --bars 6 --tick 20 --out footprint.png
 ```
 
