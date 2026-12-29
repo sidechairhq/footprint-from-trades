@@ -7,20 +7,24 @@ Checked 2026-12-29: the sample command below and the live Coinbase command both 
 
 ## Quick start
 
-Run it offline on the sample trades in [`sample/btc-usd-trades.csv`](sample/btc-usd-trades.csv):
+Get the code with `git clone https://github.com/sidechairhq/footprint-from-trades`, or download the ZIP from the green Code button on GitHub. Then run it offline on the sample trades in [`sample/btc-usd-trades.csv`](sample/btc-usd-trades.csv):
 
 ```
-git clone https://github.com/sidechairhq/footprint-from-trades && cd footprint-from-trades
+cd footprint-from-trades
 pip install -r requirements.txt
-python footprint.py --csv sample/btc-usd-trades.csv --minutes 1 --bars 2 --tick 10 --out sample.png
+python footprint.py --minutes 1 \
+  --csv sample/btc-usd-trades.csv \
+  --bars 2 --tick 10
 ```
 
-That draws two 1-minute bars: sold x bought volume at every price, delta, point of control and stacked imbalances.
+The `\` continues the line on macOS and Linux. On Windows, type it as one line.
+
+That writes `footprint.png` with two 1-minute bars: sold x bought volume at every price, delta, point of control and stacked imbalances.
 
 Or pull live BTC-USD trades from Coinbase Exchange, no key or account:
 
 ```
-python footprint.py --product BTC-USD --minutes 5 --bars 6 --tick 20 --out footprint.png
+python footprint.py --tick 20
 ```
 
 Written for Python 3.9 and up, tested on 3.9. The picture at the top is `--bars 3 --mobile` on live trades: 7,701 prints, 08:25 to 08:40 UTC on 2026-12-29. `--mobile` draws a 1200 px wide chart with 40 px text, for phones.
@@ -29,7 +33,7 @@ Written for Python 3.9 and up, tested on 3.9. The picture at the top is `--bars 
 
 ![BTC-USD footprint chart: six 5-minute bars, sold and bought volume per price level, delta under each bar](docs/footprint.png)
 
-The wide chart from the quickstart command: 28,648 prints, 07:40 to 08:10 UTC on 2026-12-29.
+The wide chart from the live command (BTC-USD, 5-minute bars, 6 bars, tick 20): 28,648 prints, 07:40 to 08:10 UTC on 2026-12-29.
 
 Already have ticks? `python footprint.py --csv trades.csv --minutes 5 --bars 6 --tick 20` reads a CSV with the columns `time,price,size,side`. `time` is ISO 8601 or epoch seconds, `side` is the taker side (`buy` or `sell`). Add `--csv-maker-side` if your side column is the maker side. `--save-csv trades.csv` writes the trades behind a chart so you can replay it.
 
