@@ -1,0 +1,43 @@
+![BTC-USD footprint chart: six 5-minute bars, sold and bought volume per price level, delta under each bar](docs/footprint.png)
+
+# footprint-from-trades
+
+Build a footprint chart from raw trades in Python. It pulls public BTC-USD trades from Coinbase Exchange, no API key or account, and draws sold x bought volume at every price, delta, point of control and stacked imbalances.
+
+## Quickstart
+
+```
+git clone https://github.com/sidechairhq/footprint-from-trades && cd footprint-from-trades
+pip install -r requirements.txt
+python footprint.py --product BTC-USD --minutes 5 --bars 6 --tick 20 --out footprint.png
+```
+
+Written for Python 3.9 and up, tested on 3.9. The picture above came from that last command on live trades: 28,648 prints, 07:40 to 08:10 UTC on 2026-12-29.
+
+Already have ticks? `python footprint.py --csv trades.csv --minutes 5 --bars 6 --tick 20` reads a CSV with the columns `time,price,size,side`. `time` is ISO 8601 or epoch seconds, `side` is the taker side (`buy` or `sell`). Add `--csv-maker-side` if your side column is the maker side. `--save-csv trades.csv` writes the trades behind a chart so you can replay it.
+
+Other flags: `--ratio 3` imbalance ratio, `--stack 3` rows in a stack, `--min-vol 0.01` smallest volume that can flag, `--include-forming` to draw the unfinished bar. Leave `--tick` out and it picks one that gives about 36 rows. Run `python test_footprint.py` or `pytest` for the tests.
+
+## Reading it
+
+- Each column is one time bar. Each row is one price level, `tick` wide. The label is the bottom of the level.
+- Pink left number: volume sold into the bid. Blue right number: volume bought from the ask.
+- Mint box: point of control, the level with the most volume in that bar.
+- Bold number: a diagonal imbalance. The ask is at least 3x the bid one level below, or the bid is at least 3x the ask one level above.
+- Shaded cells: three or more imbalances in a row on the same side, a stacked imbalance.
+- Delta under each bar is bought minus sold. Blue means buyers led, pink means sellers led.
+
+## Which side is which
+
+Coinbase reports the side of the resting (maker) order. A trade marked `sell` means a resting sell was hit by a buyer, so the aggressor bought. The script flips it: maker `sell` is a taker buy, counted as bought (ask) volume. If it counted the maker side directly, every cell would be mirrored. The tests pin this down.
+
+## Limits
+
+- One venue. This is Coinbase Exchange spot volume, not the whole market. Pass another Coinbase product with `--product`, for example `ETH-USD`; set `--tick` and `--min-vol` in that product's units.
+- The trades endpoint serves newest first, 1,000 per request. A busy 30 minutes of BTC-USD is about 30 requests. The script stops after 400 requests.
+- Each trade carries its aggressor side from the exchange. There is no order book, so no resting liquidity, icebergs or cancels.
+- Prices are bucketed into `[level, level + tick)`. Change the tick and the imbalances change with it.
+- Bars start on the clock (07:40, 07:45, ...). The bar still forming is left out.
+- A single chart is a description of what traded, not a signal.
+
+Want it live with no code? Free BTC footprint, no account: https://sidechair.trading/footprint?ref=gh-footprint-from-trades
