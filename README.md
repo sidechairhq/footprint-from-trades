@@ -1,4 +1,4 @@
-![BTC-USD footprint chart: six 5-minute bars, sold and bought volume per price level, delta under each bar](docs/footprint.png)
+![BTC-USD footprint chart, phone layout: three 5-minute bars, sold and bought volume per price level, delta under each bar](docs/footprint-mobile.png)
 
 # footprint-from-trades
 
@@ -12,11 +12,17 @@ pip install -r requirements.txt
 python footprint.py --product BTC-USD --minutes 5 --bars 6 --tick 20 --out footprint.png
 ```
 
-Written for Python 3.9 and up, tested on 3.9. The picture above came from that last command on live trades: 28,648 prints, 07:40 to 08:10 UTC on 2026-12-29.
+Written for Python 3.9 and up, tested on 3.9. The picture at the top is `--bars 3 --mobile` on live trades: 7,701 prints, 08:25 to 08:40 UTC on 2026-12-29. `--mobile` draws a 1200 px wide chart with 40 px text, for phones.
+
+## Full view
+
+![BTC-USD footprint chart: six 5-minute bars, sold and bought volume per price level, delta under each bar](docs/footprint.png)
+
+The wide chart from the quickstart command: 28,648 prints, 07:40 to 08:10 UTC on 2026-12-29.
 
 Already have ticks? `python footprint.py --csv trades.csv --minutes 5 --bars 6 --tick 20` reads a CSV with the columns `time,price,size,side`. `time` is ISO 8601 or epoch seconds, `side` is the taker side (`buy` or `sell`). Add `--csv-maker-side` if your side column is the maker side. `--save-csv trades.csv` writes the trades behind a chart so you can replay it.
 
-Other flags: `--ratio 3` imbalance ratio, `--stack 3` rows in a stack, `--min-vol 0.01` smallest volume that can flag, `--include-forming` to draw the unfinished bar. Leave `--tick` out and it picks one that gives about 36 rows. Run `python test_footprint.py` or `pytest` for the tests.
+Other flags: `--mobile` phone layout, keep to 3 bars; `--ratio 3` imbalance ratio, `--stack 3` rows in a stack, `--min-vol 0.01` smallest volume that can flag, `--include-forming` to draw the unfinished bar. Leave `--tick` out and it picks one that gives about 36 rows. Run `python test_footprint.py` or `pytest` for the tests.
 
 ## Reading it
 

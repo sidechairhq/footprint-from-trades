@@ -350,6 +350,99 @@ def render(bars, tick, out, title, subtitle, ratio=3.0, stack=3, min_vol=0.0):
     plt.close(fig)
 
 
+def render_mobile(bars, tick, out, title, sub_lines, ratio=3.0, stack=3, min_vol=0.0):
+    """Phone layout: 1200 px wide, few bars, every text at 40 px or more.
+
+    Shown at 390 px wide the smallest text is about 13 px. The height follows
+    the number of price rows.
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Rectangle
+
+    dpi, W = 100, 1200
+    n = len(bars)
+    lo = min(min(b.levels) for b in bars)
+    hi = max(max(b.levels) for b in bars)
+    rows = hi - lo + 1
+    left, right, row_h, line = 170, 20, 62, 56
+    col_px = (W - left - right) / float(n)
+    max_cell = max(max(c) for b in bars for c in b.levels.values())
+    f = fmt_pair(max_cell)
+    longest = max(len(f(v)) for b in bars for c in b.levels.values() for v in c)
+    num_px = min(46.0, (col_px / 2 - 14) / (longest * 0.602))   # monospace glyph = 0.602 em
+    if num_px < 40:
+        sys.exit("--mobile fits fewer bars or fewer digits; lower --bars or raise --tick")
+    pt = lambda px: px * 72.0 / dpi
+
+    head_h = 20 + 62 + line * len(sub_lines) + 70          # title, subtitle lines, time row
+    grid_h = rows * row_h
+    foot_h = 150 + 2 * line + 20                            # delta, volume, legend
+    H = int(head_h + grid_h + foot_h)
+    fig = plt.figure(figsize=(W / float(dpi), H / float(dpi)), dpi=dpi, facecolor=BG)
+
+    def rect(x, y, w, h):
+        return [x / float(W), 1 - (y + h) / float(H), w / float(W), h / float(H)]
+
+    top = fig.add_axes(rect(left, head_h, W - left - right, grid_h), facecolor=BG)
+    top.set_xlim(-0.5, n - 0.5)
+    top.set_ylim(lo - 0.5, hi + 0.5)
+    for s in top.spines.values():
+        s.set_visible(False)
+    top.set_xticks([])
+    top.set_yticks(range(lo, hi + 1))
+    top.set_yticklabels([fmt_price(i * tick) for i in range(lo, hi + 1)])
+    top.tick_params(axis="y", colors=TEXT, length=0, labelsize=pt(40), pad=10)
+
+    def px_text(x, y, s, **kw):
+        return fig.text(x / float(W), 1 - y / float(H), s, **kw)
+
+    px_text(left - 150, 20 + 31, title, ha="left", va="center", color=TEXT, fontsize=pt(48), fontweight="bold")
+    for k, s in enumerate(sub_lines):
+        px_text(left - 150, 20 + 62 + line * k + 28, s, ha="left", va="center", color=DIM, fontsize=pt(40))
+
+    foot_y = head_h + grid_h
+    for i, bar in enumerate(bars):
+        buys, sells = imbalances(bar, ratio, min_vol)
+        sbuy, ssell = stacked(buys, stack), stacked(sells, stack)
+        cx = left + col_px * (i + 0.5)
+        if i:
+            fig.add_artist(plt.Line2D([(left + col_px * i) / float(W)] * 2, [1 - (head_h - 60) / float(H), 1 - (foot_y + 130) / float(H)],
+                                      color="#242424", lw=1.5))
+        stamp = datetime.fromtimestamp(bar.start, timezone.utc).strftime("%H:%M")
+        px_text(cx, head_h - 35, stamp, ha="center", va="center", color=TEXT, fontsize=pt(40))
+        for lv, (sold, bought) in bar.levels.items():
+            if lv in ssell:
+                top.add_patch(Rectangle((i - 0.47, lv - 0.46), 0.46, 0.92, fc=SOLD, ec="none", alpha=0.28))
+            if lv in sbuy:
+                top.add_patch(Rectangle((i + 0.01, lv - 0.46), 0.46, 0.92, fc=BOUGHT, ec="none", alpha=0.28))
+            top.text(i - 0.03, lv, f(sold), ha="right", va="center", color=SOLD, fontsize=pt(num_px),
+                     family="monospace", fontweight="bold" if lv in sells else "normal")
+            top.text(i + 0.03, lv, f(bought), ha="left", va="center", color=BOUGHT, fontsize=pt(num_px),
+                     family="monospace", fontweight="bold" if lv in buys else "normal")
+        poc = bar.poc
+        top.add_patch(Rectangle((i - 0.48, poc - 0.47), 0.96, 0.94, fc="none", ec=MINT, lw=3))
+        d = bar.delta
+        px_text(cx, foot_y + 45, "%+.*f" % (1 if max_cell < 100 else 0, d), ha="center", va="center",
+                color=BOUGHT if d >= 0 else SOLD, fontsize=pt(46), family="monospace", fontweight="bold")
+        px_text(cx, foot_y + 45 + line + 4, f(bar.volume), ha="center", va="center", color=TEXT,
+                fontsize=pt(40), family="monospace")
+    px_text(left - 14, foot_y + 45, "Delta", ha="right", va="center", color=DIM, fontsize=pt(40))
+    px_text(left - 14, foot_y + 45 + line + 4, "Vol", ha="right", va="center", color=DIM, fontsize=pt(40))
+
+    ly = foot_y + 150 + 2 * line - 60
+    x = float(left - 150)
+    for color, label in ((SOLD, "sold"), (BOUGHT, "bought"), (MINT, "box = POC, most volume")):
+        t = px_text(x, ly, label, ha="left", va="center", color=color, fontsize=pt(40))
+        fig.canvas.draw()
+        x = t.get_window_extent().x1 + 36
+    px_text(left - 150, ly + line, "bold = %gx imbalance, shaded = %d+ in a row" % (ratio, stack),
+            ha="left", va="center", color=TEXT, fontsize=pt(40))
+    fig.savefig(out, dpi=dpi, facecolor=BG)
+    plt.close(fig)
+
+
 # ----------------------------------------------------------------------- cli
 
 def main(argv=None):
@@ -365,6 +458,8 @@ def main(argv=None):
     ap.add_argument("--stack", type=int, default=3, help="consecutive imbalances that count as stacked")
     ap.add_argument("--min-vol", type=float, default=0.01,
                     help="smallest volume that can flag an imbalance, in base units")
+    ap.add_argument("--mobile", action="store_true",
+                    help="phone layout: 1200 px wide, 40 px minimum text; use 3 bars (default tick gives about 12 rows)")
     ap.add_argument("--include-forming", action="store_true", help="draw the bar still in progress")
     ap.add_argument("--save-csv", help="also write the drawn trades to this CSV (taker side)")
     ap.add_argument("--out", default="footprint.png")
@@ -389,7 +484,7 @@ def main(argv=None):
         sys.exit("no complete bars; raise --bars or lower --minutes")
     if a.save_csv:
         write_csv(a.save_csv, trades)
-    tick = a.tick or auto_tick([t.price for t in trades])
+    tick = a.tick or auto_tick([t.price for t in trades], 12 if a.mobile else 36)
     bars = build_bars(trades, a.minutes, tick)
     fmt = "%Y-%m-%d %H:%M"
     sub = "%d min bars, tick %s, %s, %s to %s UTC, %s trades" % (
@@ -397,7 +492,13 @@ def main(argv=None):
         datetime.fromtimestamp(first, timezone.utc).strftime(fmt),
         datetime.fromtimestamp(last, timezone.utc).strftime("%H:%M"), format(len(trades), ","))
     title = "%s footprint" % a.product
-    render(bars, tick, a.out, title, sub, a.ratio, a.stack, a.min_vol)
+    if a.mobile:
+        lines = ["%s to %s UTC" % (datetime.fromtimestamp(first, timezone.utc).strftime("%b %d, %H:%M"),
+                                  datetime.fromtimestamp(last, timezone.utc).strftime("%H:%M")),
+                 "%d min bars, tick %s, %s trades" % (a.minutes, fmt_price(tick), format(len(trades), ","))]
+        render_mobile(bars, tick, a.out, title, lines, a.ratio, a.stack, a.min_vol)
+    else:
+        render(bars, tick, a.out, title, sub, a.ratio, a.stack, a.min_vol)
     print("wrote %s: %d bars, %d trades, tick %s" % (a.out, len(bars), len(trades), fmt_price(tick)))
 
 

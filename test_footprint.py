@@ -174,6 +174,26 @@ def test_render_writes_a_1600x900_png():
     assert struct.unpack(">II", head[16:24]) == (1600, 900)
 
 
+def test_render_mobile_is_1200_wide_and_refuses_cells_too_small_for_40px_text():
+    trades = []
+    for i in range(60):
+        trades.append(Trade(T0 + i * 20, 100 + (i % 7), 0.5 + (i % 3), "buy" if i % 2 else "sell"))
+    bars = fp.build_bars(trades, 5, 1.0)
+    with tempfile.TemporaryDirectory() as d:
+        out = os.path.join(d, "m.png")
+        fp.render_mobile(bars, 1.0, out, "Test footprint", ["synthetic"])
+        with open(out, "rb") as fh:
+            head = fh.read(24)
+    assert head[:8] == b"\x89PNG\r\n\x1a\n"
+    assert struct.unpack(">I", head[16:20])[0] == 1200
+    wide = fp.build_bars([Trade(T0 + i * 300, 100, 1234.5, "buy") for i in range(6)], 5, 1.0)
+    try:
+        fp.render_mobile(wide, 1.0, os.devnull, "t", ["s"])
+    except SystemExit:
+        return
+    raise AssertionError("six bars of five digits cannot hold 40 px text")
+
+
 if __name__ == "__main__":
     names = sorted(n for n in dir() if n.startswith("test_"))
     for n in names:
